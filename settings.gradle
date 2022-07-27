@@ -1,0 +1,8 @@
+rootProject.name = 'attachment-addon-jmix-addon'
+
+include 'attachment-addon-jmix'
+include 'attachment-addon-jmix-starter'
+
+rootProject.children.each { p1 ->
+    p1.buildFileName = "${p1.name}.gradle"
+}
