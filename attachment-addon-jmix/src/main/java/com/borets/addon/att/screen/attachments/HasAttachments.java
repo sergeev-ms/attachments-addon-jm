@@ -9,9 +9,6 @@ import io.jmix.ui.screen.Subscribe;
 import org.springframework.context.ApplicationContext;
 
 public interface HasAttachments {
-
-
-
     @Subscribe
     default void initAttachmentsFragment(Screen.InitEvent event) {
 
