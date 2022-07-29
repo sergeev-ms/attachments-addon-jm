@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8" standalone="no"?>
 <fragment xmlns="http://jmix.io/schema/ui/fragment">
     <data>
-        <collection id="attachmentsDc" class="com.borets.addon.att.app.entity.Attachment">
+        <collection id="attachmentsDc" class="com.borets.addon.att.entity.Attachment">
             <loader id="attachmentsDl"/>
         </collection>
     </data>
@@ -22,7 +22,7 @@
                         <column id="createdBy"/>
                     </columns>
                     <buttonsPanel>
-                        <fileMultiUpload id="fileMultiUpload" dropZone="dropZone"/>
+                        <fileMultiUpload id="fileMultiUpload" dropZone="dropZone" pasteZone="dropZone"/>
                         <button action="attachmentsTable.remove"/>
                     </buttonsPanel>
                 </table>

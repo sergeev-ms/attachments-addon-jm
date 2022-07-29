@@ -1,4 +1,4 @@
-package com.borets.addon.att.app.entity;
+package com.borets.addon.att.entity;
 
 import io.jmix.core.FileRef;
 import io.jmix.core.annotation.DeletedBy;

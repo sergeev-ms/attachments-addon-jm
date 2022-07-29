@@ -1,11 +1,12 @@
 package com.borets.addon.att.screen.attachments;
 
 import com.borets.addon.att.app.EntityAttachmentsBean;
-import com.borets.addon.att.app.HasAttachments;
 import com.borets.addon.att.app.IconProviderHelper;
-import com.borets.addon.att.app.entity.Attachment;
+import com.borets.addon.att.entity.Attachment;
 import io.jmix.core.FileRef;
 import io.jmix.core.LoadContext;
+import io.jmix.core.Metadata;
+import io.jmix.core.metamodel.model.MetaClass;
 import io.jmix.ui.Notifications;
 import io.jmix.ui.action.Action;
 import io.jmix.ui.action.BaseAction;
@@ -19,9 +20,15 @@ import io.jmix.ui.model.DataContext;
 import io.jmix.ui.screen.*;
 import io.jmix.ui.upload.TemporaryStorage;
 import org.apache.commons.lang3.exception.ExceptionUtils;
+import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import javax.inject.Named;
+import javax.persistence.Id;
+import java.beans.PropertyDescriptor;
+import java.lang.reflect.Field;
+import java.lang.reflect.InvocationTargetException;
+import java.util.Arrays;
 import java.util.List;
 
 @UiController("att_AttachmentsFragment")
@@ -31,6 +38,8 @@ public class AttachmentsFragment extends ScreenFragment {
     private TemporaryStorage temporaryStorage;
     @Autowired
     private DataContext dataContext;
+    @Autowired
+    private Metadata metadata;
     @Autowired
     private Notifications notifications;
     @Autowired
@@ -52,7 +61,7 @@ public class AttachmentsFragment extends ScreenFragment {
     @Autowired
     private FileMultiUploadField fileMultiUpload;
 
-    private HasAttachments entity;
+    private Object entity;
 
     @Subscribe
     public void onAfterInit(AfterInitEvent event) {
@@ -62,10 +71,7 @@ public class AttachmentsFragment extends ScreenFragment {
     @Subscribe(target = Target.PARENT_CONTROLLER)
     public void onBeforeShow(Screen.BeforeShowEvent event) {
         if (getHostController() instanceof StandardEditor<?>) {
-            final Object editedEntity = ((StandardEditor<?>) getHostController()).getEditedEntity();
-            if (editedEntity instanceof HasAttachments) {
-                entity = (HasAttachments) editedEntity;
-            } else throw new RuntimeException("Edited entity is not implement HasAttachments interface");
+            entity = ((StandardEditor<?>) getHostController()).getEditedEntity();
         } else throw new RuntimeException("Host controller must extends StandardEditor");
 
         attachmentsDl.load();
@@ -73,7 +79,7 @@ public class AttachmentsFragment extends ScreenFragment {
 
     @Install(to = "attachmentsDl", target = Target.DATA_LOADER)
     private List<Attachment> attachmentsDlLoadDelegate(LoadContext<Attachment> loadContext) {
-        return entityAttachmentsBean.loadAttachments(entity);
+        return entityAttachmentsBean.loadAttachments(getSoftReference(entity));
     }
 
     @Subscribe("fileMultiUpload")
@@ -82,7 +88,7 @@ public class AttachmentsFragment extends ScreenFragment {
             FileRef fileRef = temporaryStorage.putFileIntoStorage(fileId, fileName);
             final Attachment attachment = dataContext.create(Attachment.class);
             attachment.setFile(fileRef);
-            attachment.setEntityReference(entity.getSoftReference());
+            attachment.setEntityReference(getSoftReference(entity));
 
             attachmentsDc.getMutableItems().add(attachment);
         });
@@ -115,5 +121,26 @@ public class AttachmentsFragment extends ScreenFragment {
         return IconProviderHelper.getIcon(attachment.getExtension()).source();
     }
 
+    protected String getSoftReference(Object editedEntity) {
+        final Class<?> entityClass = editedEntity.getClass();
+
+        final Field idField = Arrays.stream(entityClass.getDeclaredFields())
+                .filter(field -> field.isAnnotationPresent(Id.class))
+                .findFirst()
+                .orElseThrow(IllegalArgumentException::new);
+        final PropertyDescriptor idDescriptor = BeanUtils.getPropertyDescriptor(entityClass, idField.getName());
+        final Object idValue;
+        if (idDescriptor != null) {
+            try {
+                idValue = idDescriptor.getReadMethod().invoke(editedEntity);
+            } catch (IllegalAccessException | InvocationTargetException e) {
+                throw new RuntimeException("Can't invoke getter on ID field", e);
+            }
+
+            final MetaClass metaClass = metadata.getClass(editedEntity.getClass());
+
+            return metaClass.getName() + "-" + idValue.toString();
+        } else throw new RuntimeException("Can't get the ID property descriptor");
+    }
 
 }
