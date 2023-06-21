@@ -5,8 +5,6 @@ import com.borets.addon.att.app.IconProviderHelper;
 import com.borets.addon.att.entity.Attachment;
 import io.jmix.core.FileRef;
 import io.jmix.core.LoadContext;
-import io.jmix.core.Metadata;
-import io.jmix.core.metamodel.model.MetaClass;
 import io.jmix.ui.Notifications;
 import io.jmix.ui.action.Action;
 import io.jmix.ui.action.BaseAction;
@@ -20,17 +18,12 @@ import io.jmix.ui.model.DataContext;
 import io.jmix.ui.screen.*;
 import io.jmix.ui.upload.TemporaryStorage;
 import org.apache.commons.lang3.exception.ExceptionUtils;
-import org.springframework.beans.BeanUtils;
 import org.springframework.beans.factory.annotation.Autowired;
 
 import javax.inject.Named;
-import javax.persistence.Id;
-import java.beans.PropertyDescriptor;
-import java.lang.reflect.Field;
-import java.lang.reflect.InvocationTargetException;
-import java.util.Arrays;
 import java.util.List;
 
+@SuppressWarnings("SpringJavaInjectionPointsAutowiringInspection")
 @UiController("att_AttachmentsFragment")
 @UiDescriptor("attachments-fragment.xml")
 public class AttachmentsFragment extends ScreenFragment {
@@ -38,8 +31,6 @@ public class AttachmentsFragment extends ScreenFragment {
     private TemporaryStorage temporaryStorage;
     @Autowired
     private DataContext dataContext;
-    @Autowired
-    private Metadata metadata;
     @Autowired
     private Notifications notifications;
     @Autowired
@@ -79,7 +70,8 @@ public class AttachmentsFragment extends ScreenFragment {
 
     @Install(to = "attachmentsDl", target = Target.DATA_LOADER)
     private List<Attachment> attachmentsDlLoadDelegate(LoadContext<Attachment> loadContext) {
-        return entityAttachmentsBean.loadAttachments(getSoftReference(entity));
+        final String softReference = entityAttachmentsBean.getSoftReference(entity);
+        return entityAttachmentsBean.loadAttachments(softReference);
     }
 
     @Subscribe("fileMultiUpload")
@@ -88,7 +80,8 @@ public class AttachmentsFragment extends ScreenFragment {
             FileRef fileRef = temporaryStorage.putFileIntoStorage(fileId, fileName);
             final Attachment attachment = dataContext.create(Attachment.class);
             attachment.setFile(fileRef);
-            attachment.setEntityReference(getSoftReference(entity));
+            final String softReference = entityAttachmentsBean.getSoftReference(entity);
+            attachment.setEntityReference(softReference);
 
             attachmentsDc.getMutableItems().add(attachment);
         });
@@ -119,28 +112,6 @@ public class AttachmentsFragment extends ScreenFragment {
     @Install(to = "attachmentsTable", subject = "iconProvider")
     private String attachmentsTableIconProvider(Attachment attachment) {
         return IconProviderHelper.getIcon(attachment.getExtension()).source();
-    }
-
-    protected String getSoftReference(Object editedEntity) {
-        final Class<?> entityClass = editedEntity.getClass();
-
-        final Field idField = Arrays.stream(entityClass.getDeclaredFields())
-                .filter(field -> field.isAnnotationPresent(Id.class))
-                .findFirst()
-                .orElseThrow(IllegalArgumentException::new);
-        final PropertyDescriptor idDescriptor = BeanUtils.getPropertyDescriptor(entityClass, idField.getName());
-        final Object idValue;
-        if (idDescriptor != null) {
-            try {
-                idValue = idDescriptor.getReadMethod().invoke(editedEntity);
-            } catch (IllegalAccessException | InvocationTargetException e) {
-                throw new RuntimeException("Can't invoke getter on ID field", e);
-            }
-
-            final MetaClass metaClass = metadata.getClass(editedEntity.getClass());
-
-            return metaClass.getName() + "-" + idValue.toString();
-        } else throw new RuntimeException("Can't get the ID property descriptor");
     }
 
 }
